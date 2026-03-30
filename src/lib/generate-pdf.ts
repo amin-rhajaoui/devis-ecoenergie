@@ -200,7 +200,7 @@ export function generateDevisPDF(data: DevisData): void {
     mL + cW * 0.62 + 2,
     dY
   );
-  doc.text(`38,333 €`, mL + cW * 0.72 + 1, dY);
+  doc.text(`${formatFR(data.prixUnitaireHT, 3)} €`, mL + cW * 0.72 + 1, dY);
   doc.text(
     `${formatFR(totalHT, 2)} €`,
     mL + cW * 0.82,
