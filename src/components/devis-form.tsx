@@ -1,0 +1,431 @@
+"use client";
+
+import { useState, useCallback } from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
+import { generateDevisPDF, type DevisData } from "@/lib/generate-pdf";
+
+function formatFR(n: number, decimals = 2): string {
+  const fixed = Math.abs(n).toFixed(decimals);
+  const parts = fixed.split(".");
+  const intPart = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  return decimals > 0 ? `${intPart},${parts[1]}` : intPart;
+}
+
+const today = () => {
+  const d = new Date();
+  const dd = String(d.getDate()).padStart(2, "0");
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  return `${dd}/${mm}/${d.getFullYear()}`;
+};
+
+export default function DevisForm() {
+  const [form, setForm] = useState({
+    numeroDevis: "EEG-2026-",
+    numeroClient: "ERG-EEG-2026-",
+    date: today(),
+    datePrevisite: today(),
+    clientNom: "",
+    clientSiret: "",
+    clientAdresse: "",
+    clientCodePostal: "",
+    clientVille: "",
+    clientTel: "",
+    clientMail: "",
+    clientRepresentant: "",
+    clientFonction: "GERANT",
+    clientSecteur: "Commerce",
+    travauxNomSite: "",
+    travauxAdresse: "",
+    travauxCodePostal: "",
+    travauxVille: "",
+    surface: "",
+  });
+
+  const set = useCallback(
+    (key: string, value: string) => setForm((f) => ({ ...f, [key]: value })),
+    []
+  );
+
+  const surface = parseFloat(form.surface) || 0;
+  const prixUnitaire = 115 / 3; // 38,333... €
+  const tauxTVA = 20;
+  const kwhCumac = surface * 1680;
+  const primeCEE = Math.round(surface * 7.56 * 100) / 100;
+  const totalHT = Math.round(surface * prixUnitaire * 100) / 100;
+  const totalTVA = Math.round(totalHT * 0.2 * 100) / 100;
+  const totalTTC = Math.round((totalHT + totalTVA) * 100) / 100;
+  const resteAPayer = Math.round((totalTTC - primeCEE) * 100) / 100;
+
+  const handleGenerate = () => {
+    if (!form.clientNom || !surface) {
+      alert("Veuillez remplir au minimum le nom du client et la surface.");
+      return;
+    }
+    const data: DevisData = {
+      ...form,
+      surface,
+      prixUnitaireHT: prixUnitaire,
+      tauxTVA,
+      kwhCumac,
+      primeCEE,
+    };
+    generateDevisPDF(data);
+  };
+
+  return (
+    <div className="max-w-4xl mx-auto p-4 md:p-8 space-y-6">
+      {/* Header */}
+      <div className="flex items-center gap-3 mb-2">
+        <div className="w-10 h-10 rounded-full bg-green-600 flex items-center justify-center">
+          <svg
+            className="w-5 h-5 text-white"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            strokeWidth={2}
+          >
+            <path d="M17 8C8 10 5.9 16.17 3.82 21.34l1.89.66.95-2.3c.48.17.98.3 1.34.3C19 20 22 3 22 3c-1 2-8 2.25-13.5 2.25S2 11.5 2 13.5s1.75 3.75 1.75 3.75" />
+          </svg>
+        </div>
+        <div>
+          <h1 className="text-2xl font-bold text-green-700">
+            ECO ENERGIE GREEN
+          </h1>
+          <p className="text-sm text-gray-500">
+            Générateur de devis - Isolation toitures-terrasses
+          </p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* LEFT: Form */}
+        <div className="lg:col-span-2 space-y-5">
+          {/* Infos Devis */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base">Informations du devis</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <Label htmlFor="numeroDevis">N° Devis</Label>
+                  <Input
+                    id="numeroDevis"
+                    value={form.numeroDevis}
+                    onChange={(e) => set("numeroDevis", e.target.value)}
+                    placeholder="EEG-2026-0478"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="numeroClient">N° Client</Label>
+                  <Input
+                    id="numeroClient"
+                    value={form.numeroClient}
+                    onChange={(e) => set("numeroClient", e.target.value)}
+                    placeholder="ERG-EEG-2026-0478"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="date">Date</Label>
+                  <Input
+                    id="date"
+                    value={form.date}
+                    onChange={(e) => set("date", e.target.value)}
+                    placeholder="30/03/2026"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="datePrevisite">Date de prévisite</Label>
+                  <Input
+                    id="datePrevisite"
+                    value={form.datePrevisite}
+                    onChange={(e) => set("datePrevisite", e.target.value)}
+                    placeholder="30/03/2026"
+                  />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Client */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base">Informations client</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="col-span-2">
+                  <Label htmlFor="clientNom">Nom de la société *</Label>
+                  <Input
+                    id="clientNom"
+                    value={form.clientNom}
+                    onChange={(e) => set("clientNom", e.target.value)}
+                    placeholder="DELTA"
+                  />
+                </div>
+                <div className="col-span-2">
+                  <Label htmlFor="clientSiret">SIRET</Label>
+                  <Input
+                    id="clientSiret"
+                    value={form.clientSiret}
+                    onChange={(e) => set("clientSiret", e.target.value)}
+                    placeholder="99443887700015"
+                  />
+                </div>
+                <div className="col-span-2">
+                  <Label htmlFor="clientAdresse">Adresse</Label>
+                  <Input
+                    id="clientAdresse"
+                    value={form.clientAdresse}
+                    onChange={(e) => set("clientAdresse", e.target.value)}
+                    placeholder="52 RUE DELPECH"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="clientCodePostal">Code postal</Label>
+                  <Input
+                    id="clientCodePostal"
+                    value={form.clientCodePostal}
+                    onChange={(e) => set("clientCodePostal", e.target.value)}
+                    placeholder="80000"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="clientVille">Ville</Label>
+                  <Input
+                    id="clientVille"
+                    value={form.clientVille}
+                    onChange={(e) => set("clientVille", e.target.value)}
+                    placeholder="AMIENS"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="clientTel">Téléphone</Label>
+                  <Input
+                    id="clientTel"
+                    value={form.clientTel}
+                    onChange={(e) => set("clientTel", e.target.value)}
+                    placeholder="06-79-81-85-32"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="clientMail">Email</Label>
+                  <Input
+                    id="clientMail"
+                    value={form.clientMail}
+                    onChange={(e) => set("clientMail", e.target.value)}
+                    placeholder="contact@societe.fr"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="clientRepresentant">Représentant</Label>
+                  <Input
+                    id="clientRepresentant"
+                    value={form.clientRepresentant}
+                    onChange={(e) => set("clientRepresentant", e.target.value)}
+                    placeholder="NOM PRENOM"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="clientFonction">Fonction</Label>
+                  <Input
+                    id="clientFonction"
+                    value={form.clientFonction}
+                    onChange={(e) => set("clientFonction", e.target.value)}
+                    placeholder="GERANT"
+                  />
+                </div>
+                <div className="col-span-2">
+                  <Label htmlFor="clientSecteur">Secteur d&apos;activité</Label>
+                  <Select
+                    value={form.clientSecteur}
+                    onValueChange={(v) => v && set("clientSecteur", v)}
+                  >
+                    <SelectTrigger id="clientSecteur">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Commerce">Commerce</SelectItem>
+                      <SelectItem value="Bureaux">Bureaux</SelectItem>
+                      <SelectItem value="Enseignement">Enseignement</SelectItem>
+                      <SelectItem value="Autres">Autres</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Adresse travaux */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base">Adresse des travaux</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="col-span-2">
+                  <Label htmlFor="travauxNomSite">Nom du site</Label>
+                  <Input
+                    id="travauxNomSite"
+                    value={form.travauxNomSite}
+                    onChange={(e) => set("travauxNomSite", e.target.value)}
+                    placeholder="HYPERMARCHE AUCHAN"
+                  />
+                </div>
+                <div className="col-span-2">
+                  <Label htmlFor="travauxAdresse">Adresse</Label>
+                  <Input
+                    id="travauxAdresse"
+                    value={form.travauxAdresse}
+                    onChange={(e) => set("travauxAdresse", e.target.value)}
+                    placeholder="RN 1 ROUTE DE PARIS"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="travauxCodePostal">Code postal</Label>
+                  <Input
+                    id="travauxCodePostal"
+                    value={form.travauxCodePostal}
+                    onChange={(e) => set("travauxCodePostal", e.target.value)}
+                    placeholder="80480"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="travauxVille">Ville</Label>
+                  <Input
+                    id="travauxVille"
+                    value={form.travauxVille}
+                    onChange={(e) => set("travauxVille", e.target.value)}
+                    placeholder="DURY"
+                  />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Surface */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base">Détails techniques</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div>
+                <Label htmlFor="surface">Surface (m²) *</Label>
+                <Input
+                  id="surface"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={form.surface}
+                  onChange={(e) => set("surface", e.target.value)}
+                  placeholder="878,00"
+                  className="text-lg font-semibold"
+                />
+                <p className="text-xs text-gray-500 mt-1">
+                  P.U HT fixe : 38,333 €/m² | TVA : 20%
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* RIGHT: Preview + Generate */}
+        <div className="space-y-5">
+          <Card className="sticky top-4">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base">Récapitulatif</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-gray-600">Surface</span>
+                  <span className="font-medium">
+                    {surface > 0 ? `${formatFR(surface)} m²` : "—"}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-600">Kwh Cumac</span>
+                  <span className="font-medium">
+                    {surface > 0 ? formatFR(kwhCumac, 2) : "—"}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-600">Prime CEE</span>
+                  <span className="font-medium">
+                    {surface > 0 ? `${formatFR(primeCEE)} €` : "—"}
+                  </span>
+                </div>
+              </div>
+
+              <Separator />
+
+              <div className="space-y-2 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-gray-600">Total HT</span>
+                  <span className="font-semibold">
+                    {surface > 0 ? `${formatFR(totalHT)} €` : "—"}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-600">TVA 20%</span>
+                  <span>
+                    {surface > 0 ? `${formatFR(totalTVA)} €` : "—"}
+                  </span>
+                </div>
+                <div className="flex justify-between font-semibold">
+                  <span>Total TTC</span>
+                  <span>
+                    {surface > 0 ? `${formatFR(totalTTC)} €` : "—"}
+                  </span>
+                </div>
+                <div className="flex justify-between text-gray-600">
+                  <span>Prime CEE</span>
+                  <span>
+                    {surface > 0 ? `- ${formatFR(primeCEE)} €` : "—"}
+                  </span>
+                </div>
+
+                <Separator />
+
+                <div className="flex justify-between text-base font-bold text-red-600">
+                  <span>Reste à payer</span>
+                  <span>
+                    {surface > 0 ? `${formatFR(resteAPayer)} €` : "—"}
+                  </span>
+                </div>
+              </div>
+
+              <Button
+                onClick={handleGenerate}
+                className="w-full mt-4 bg-green-700 hover:bg-green-800 text-white cursor-pointer"
+                size="lg"
+              >
+                <svg
+                  className="w-5 h-5 mr-2"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                >
+                  <path d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+                Générer le PDF
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}
